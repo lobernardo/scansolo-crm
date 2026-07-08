@@ -56,4 +56,15 @@ return [
         'timeout' => (int) env('GPTMAKER_TIMEOUT', 15),
     ],
 
+    // V0 WhatsApp outbound channel. The CRM sends messages (e.g. proposal follow-ups) through
+    // Z-API. Disabled by default; fails safely (no send) when disabled or not fully configured.
+    'zapi' => [
+        'enabled' => env('ZAPI_ENABLED', false),
+        'base_url' => env('ZAPI_BASE_URL', 'https://api.z-api.io'),
+        'instance_id' => env('ZAPI_INSTANCE_ID'),
+        'instance_token' => env('ZAPI_INSTANCE_TOKEN'),
+        'client_token' => env('ZAPI_CLIENT_TOKEN'),
+        'timeout' => (int) env('ZAPI_TIMEOUT', 15),
+    ],
+
 ];

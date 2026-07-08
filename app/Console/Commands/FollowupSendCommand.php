@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Deal;
 use App\Models\PipelineStage;
+use App\Services\Whatsapp\ZapiWhatsappService;
 use App\Services\WhatsappService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -33,8 +34,7 @@ class FollowupSendCommand extends Command
 
         $this->info("Verificando {$deals->count()} deal(s) em Proposta Enviada...");
 
-        $evolutionUrl = config('services.evolution_api.base_url');
-        $instance = config('services.evolution_api.instance');
+        $zapi = ZapiWhatsappService::make();
 
         foreach ($deals as $deal) {
             $lead = $deal->lead;
@@ -48,13 +48,13 @@ class FollowupSendCommand extends Command
 
             if ($daysSince >= 2 && is_null($deal->followup_1_sent_at)) {
                 $message = "Olá {$name}! Enviamos a proposta da ScanSOLO há 2 dias. Teve a chance de analisar? Ficamos à disposição para tirar dúvidas! 😊";
-                $this->dispatch($deal, $lead->phone, $message, 'followup_1_sent_at', $evolutionUrl, $instance);
+                $this->dispatch($deal, $lead->phone, $message, 'followup_1_sent_at', $zapi);
             } elseif ($daysSince >= 5 && is_null($deal->followup_2_sent_at)) {
                 $message = "Oi {$name}, tudo bem? Estamos acompanhando sua proposta ScanSOLO. Há algo que possamos esclarecer sobre o serviço ou condições? 😊";
-                $this->dispatch($deal, $lead->phone, $message, 'followup_2_sent_at', $evolutionUrl, $instance);
+                $this->dispatch($deal, $lead->phone, $message, 'followup_2_sent_at', $zapi);
             } elseif ($daysSince >= 10 && is_null($deal->followup_3_sent_at)) {
                 $message = "Olá {$name}! Passaram 10 dias desde que enviamos a proposta. Caso tenha interesse, ainda podemos ajustar condições. Qualquer dúvida, é só falar! 🙏";
-                $this->dispatch($deal, $lead->phone, $message, 'followup_3_sent_at', $evolutionUrl, $instance);
+                $this->dispatch($deal, $lead->phone, $message, 'followup_3_sent_at', $zapi);
             }
         }
 
@@ -63,11 +63,23 @@ class FollowupSendCommand extends Command
         return self::SUCCESS;
     }
 
-    private function dispatch(Deal $deal, ?string $phone, string $message, string $column, ?string $evolutionUrl, ?string $instance): void
+    private function dispatch(Deal $deal, ?string $phone, string $message, string $column, ZapiWhatsappService $zapi): void
     {
-        if ($evolutionUrl && $instance && $phone) {
+        if (blank($phone)) {
+            Log::info("followup:send [{$column}] deal #{$deal->id} pulado: lead sem telefone.");
+
+            return;
+        }
+
+        if ($zapi->isEnabled()) {
+            if (! $zapi->sendMessage($phone, $message)) {
+                Log::error("followup:send [{$column}] deal #{$deal->id}: falha no envio via Z-API.");
+
+                return;
+            }
+        } elseif ($this->legacyEvolutionEnabled()) {
             try {
-                WhatsappService::make()->sendMessage($instance, $phone, $message);
+                WhatsappService::make()->sendMessage(config('services.evolution_api.instance'), $phone, $message);
             } catch (\Throwable $e) {
                 Log::error("followup:send falha no deal #{$deal->id}: {$e->getMessage()}");
 
@@ -80,5 +92,12 @@ class FollowupSendCommand extends Command
         DB::table('deals')->where('id', $deal->id)->update([$column => now()]);
 
         $this->line("  deal #{$deal->id}: {$column} enviado.");
+    }
+
+    private function legacyEvolutionEnabled(): bool
+    {
+        return (bool) config('services.evolution_api.enabled', false)
+            && filled(config('services.evolution_api.base_url'))
+            && filled(config('services.evolution_api.instance'));
     }
 }

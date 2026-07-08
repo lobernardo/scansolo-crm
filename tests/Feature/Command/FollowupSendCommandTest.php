@@ -135,7 +135,7 @@ it('does not resend a follow-up that was already sent', function () {
     Log::shouldNotHaveReceived('info');
 });
 
-it('calls Evolution API when EVOLUTION_API_URL is configured', function () {
+it('calls the legacy Evolution API only when explicitly enabled', function () {
     $tenant = Tenant::factory()->create();
     $owner = User::factory()->businessOwner()->for($tenant)->create();
 
@@ -145,6 +145,8 @@ it('calls Evolution API when EVOLUTION_API_URL is configured', function () {
         ->update(['updated_at' => now()->subDays(2)]);
 
     config([
+        'services.zapi.enabled' => false,
+        'services.evolution_api.enabled' => true,
         'services.evolution_api.base_url' => 'http://fake-evolution.test',
         'services.evolution_api.api_key' => 'test-key',
         'services.evolution_api.instance' => 'test-instance',
@@ -158,5 +160,73 @@ it('calls Evolution API when EVOLUTION_API_URL is configured', function () {
 
     Http::assertSent(fn ($request) => str_contains($request->url(), '/message/sendText/test-instance'));
 
+    expect($deal->fresh()->followup_1_sent_at)->not->toBeNull();
+});
+
+it('sends the follow-up via Z-API when the channel is enabled', function () {
+    $tenant = Tenant::factory()->create();
+    $owner = User::factory()->businessOwner()->for($tenant)->create();
+
+    $deal = dealInProposta($tenant, $owner);
+    \Illuminate\Support\Facades\DB::table('deals')
+        ->where('id', $deal->id)
+        ->update(['updated_at' => now()->subDays(2)]);
+
+    config([
+        'services.zapi.enabled' => true,
+        'services.zapi.base_url' => 'https://api.z-api.io',
+        'services.zapi.instance_id' => 'INSTANCE123',
+        'services.zapi.instance_token' => 'TOKEN456',
+        'services.zapi.client_token' => 'CLIENT789',
+    ]);
+
+    Http::fake([
+        'api.z-api.io/*' => Http::response(['messageId' => 'abc'], 200),
+    ]);
+
+    $this->artisan('followup:send')->assertSuccessful();
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/send-text'));
+
+    expect($deal->fresh()->followup_1_sent_at)->not->toBeNull();
+});
+
+it('skips a deal whose lead has no phone', function () {
+    $tenant = Tenant::factory()->create();
+    $owner = User::factory()->businessOwner()->for($tenant)->create();
+
+    $lead = Lead::factory()->create(['tenant_id' => $tenant->id, 'user_id' => $owner->id, 'phone' => null]);
+    $deal = Deal::factory()->create([
+        'tenant_id' => $tenant->id,
+        'user_id' => $owner->id,
+        'lead_id' => $lead->id,
+        'pipeline_stage_id' => propostaStage()->id,
+    ]);
+    \Illuminate\Support\Facades\DB::table('deals')
+        ->where('id', $deal->id)
+        ->update(['updated_at' => now()->subDays(2)]);
+
+    $this->artisan('followup:send')->assertSuccessful();
+
+    expect($deal->fresh()->followup_1_sent_at)->toBeNull();
+});
+
+it('does not crash when Z-API is disabled and no channel is configured', function () {
+    $tenant = Tenant::factory()->create();
+    $owner = User::factory()->businessOwner()->for($tenant)->create();
+
+    $deal = dealInProposta($tenant, $owner);
+    \Illuminate\Support\Facades\DB::table('deals')
+        ->where('id', $deal->id)
+        ->update(['updated_at' => now()->subDays(2)]);
+
+    config([
+        'services.zapi.enabled' => false,
+        'services.evolution_api.enabled' => false,
+    ]);
+
+    $this->artisan('followup:send')->assertSuccessful();
+
+    // Log-only mode still marks the follow-up as processed so it is not retried forever.
     expect($deal->fresh()->followup_1_sent_at)->not->toBeNull();
 });
