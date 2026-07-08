@@ -8,7 +8,7 @@ beforeEach(fn () => $this->seed(\Database\Seeders\DatabaseSeeder::class));
 it('can view the login page', function () {
     $this->get('/login')
         ->assertSuccessful()
-        ->assertSee('Acesse sua conta');
+        ->assertSee('Bem-vindo ao ScanSOLO CRM.');
 });
 
 it('can login with valid credentials', function () {

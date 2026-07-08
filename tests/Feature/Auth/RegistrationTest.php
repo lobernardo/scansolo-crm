@@ -8,7 +8,7 @@ beforeEach(fn () => $this->seed(\Database\Seeders\DatabaseSeeder::class));
 it('can view the registration page', function () {
     $this->get('/register')
         ->assertSuccessful()
-        ->assertSee('Crie sua conta para começar');
+        ->assertSee('Crie sua conta ScanSOLO.');
 });
 
 it('can register with valid data', function () {
