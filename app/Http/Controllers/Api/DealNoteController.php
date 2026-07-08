@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\DealNoteSource;
 use App\Http\Controllers\Controller;
 use App\Models\Deal;
 use App\Models\DealNote;
@@ -15,7 +16,7 @@ class DealNoteController extends Controller
     {
         $validated = $request->validate([
             'content' => 'required|string|max:5000',
-            'source' => ['required', Rule::in(['agent', 'manual'])],
+            'source' => ['required', Rule::enum(DealNoteSource::class)],
         ]);
 
         $owner = auth()->user();
@@ -35,6 +36,7 @@ class DealNoteController extends Controller
             'deal_id' => $deal->id,
             'user_id' => $owner->id,
             'body' => $validated['content'],
+            'source' => $validated['source'],
         ]);
 
         return response()->json([

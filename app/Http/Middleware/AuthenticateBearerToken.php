@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\UserRole;
 use App\Models\ApiToken;
+use App\Models\Role;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -24,10 +26,15 @@ class AuthenticateBearerToken
             return response()->json(['message' => 'Token inválido ou expirado.'], Response::HTTP_UNAUTHORIZED);
         }
 
-        $owner = User::where('tenant_id', $apiToken->tenant_id)->oldest()->first();
+        $businessOwnerRole = Role::where('name', UserRole::BusinessOwner->value)->first();
+
+        $owner = User::where('tenant_id', $apiToken->tenant_id)
+            ->when($businessOwnerRole, fn ($query) => $query->where('role_id', $businessOwnerRole->id))
+            ->oldest()
+            ->first();
 
         if (! $owner) {
-            return response()->json(['message' => 'Tenant inativo.'], Response::HTTP_UNAUTHORIZED);
+            return response()->json(['message' => 'Tenant sem responsável ativo.'], Response::HTTP_UNAUTHORIZED);
         }
 
         auth()->setUser($owner);

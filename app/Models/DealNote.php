@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DealNoteSource;
 use App\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,15 @@ class DealNote extends Model
         'deal_id',
         'user_id',
         'body',
+        'source',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'source' => DealNoteSource::class,
+        ];
+    }
 
     public function deal(): BelongsTo
     {

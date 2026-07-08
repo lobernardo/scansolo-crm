@@ -14,8 +14,16 @@ class WhatsappWebhookController extends Controller
 {
     public function __invoke(Request $request): JsonResponse
     {
+        // Legacy Evolution channel: disabled by default in the target architecture.
+        if (! config('services.evolution_api.enabled', false)) {
+            return response()->json(['error' => 'Evolution webhook disabled'], 410);
+        }
+
+        // Fail-closed: a webhook secret must be configured and match (timing-safe).
         $secret = config('services.evolution_api.webhook_secret');
-        if ($secret && $request->header('x-webhook-secret') !== $secret) {
+        $provided = $request->header('x-webhook-secret');
+
+        if (! is_string($secret) || $secret === '' || ! is_string($provided) || ! hash_equals($secret, $provided)) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 

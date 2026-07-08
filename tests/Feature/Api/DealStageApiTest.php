@@ -62,10 +62,10 @@ it('creates a note when stage is updated', function () {
     ]);
 
     $this->withToken($token)
-        ->patchJson("/api/deals/{$deal->id}/stage", ['stage_slug' => 'visita_tecnica']);
+        ->patchJson("/api/deals/{$deal->id}/stage", ['stage_slug' => 'qualificado']);
 
     $note = DealNote::withoutGlobalScopes()->where('deal_id', $deal->id)->first();
-    expect($note->body)->toContain('Visita Técnica');
+    expect($note->body)->toContain('Qualificado');
 });
 
 it('validates stage_slug exists in pipeline_stages', function () {
