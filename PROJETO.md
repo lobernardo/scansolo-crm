@@ -106,9 +106,11 @@ Isolamento multi-tenant obrigatório: toda tabela com dados de negócio tem `ten
 ## Integração WhatsApp (V0 — GPT Maker + Z-API)
 
 - Canal conversacional da V0: o CRM integra com GPT Maker (que envia via Z-API)
-- Ingresso GPT Maker → CRM: `POST /api/gptmaker/transfer`, protegido por Bearer token por tenant (`api.bearer`) + rate limit
-- Credenciais em `.env` (`GPTMAKER_*`) — NUNCA hardcoded
-- Cliente HTTP de saída para o GPT Maker/Z-API entra em fase posterior (hoje há apenas o scaffold de config em `config/services.php`)
+- Ingresso GPT Maker → CRM: `POST /api/gptmaker/event` (contrato comercial) e `POST /api/gptmaker/transfer` (handoff legado), protegidos por Bearer token por tenant (`api.bearer`) + rate limit
+- Saída (WhatsApp): `App\Services\Whatsapp\ZapiWhatsappService` — desativado por padrão (`ZAPI_ENABLED=false`), falha com segurança se não configurado
+- Follow-up pós `proposta_enviada` (`followup:send`) usa o Z-API na V0
+- Credenciais em `.env` (`GPTMAKER_*`, `ZAPI_*`) — NUNCA hardcoded
+- Contrato completo de endpoints/payloads: **`docs/api-commercial-integration.md`**
 
 ### Legado EvolutionAPI (opcional, desativado por padrão)
 
