@@ -15,6 +15,7 @@ Route::get('/', function () {
 Route::middleware(['auth', 'active'])->group(function () {
     Route::livewire('/dashboard', 'pages::dashboard.index')->name('dashboard.index');
     Route::livewire('/leads', 'pages::leads.index')->name('leads.index');
+    Route::livewire('/customers', 'pages::customers.index')->name('customers.index');
     Route::livewire('/kanban', 'pages::kanban.index')->name('kanban.index');
     Route::livewire('/agenda', 'pages::agenda.index')->name('agenda.index');
     Route::livewire('/relatorios', 'pages::relatorios.index')->name('relatorios.index');
