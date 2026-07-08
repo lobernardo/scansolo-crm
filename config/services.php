@@ -35,12 +35,25 @@ return [
         ],
     ],
 
+    // Legacy channel. Not part of the target architecture (GPT Maker + Z-API is the active
+    // conversational channel). Disabled by default; only enable during a transition, in which
+    // case the webhook stays fail-closed with a mandatory x-webhook-secret.
     'evolution_api' => [
+        'enabled' => env('EVOLUTION_ENABLED', false),
         'base_url' => env('EVOLUTION_API_URL'),
         'api_key' => env('EVOLUTION_API_KEY'),
         'instance' => env('EVOLUTION_INSTANCE'),
         'webhook_url' => env('EVOLUTION_API_WEBHOOK_URL'),
         'webhook_secret' => env('EVOLUTION_API_WEBHOOK_SECRET'),
+    ],
+
+    // Target conversational channel. CRM calls GPT Maker (which sends via Z-API). Scaffold only
+    // for now — outbound follow-up integration lands in a later phase.
+    'gptmaker' => [
+        'base_url' => env('GPTMAKER_BASE_URL'),
+        'api_key' => env('GPTMAKER_API_KEY'),
+        'webhook_secret' => env('GPTMAKER_WEBHOOK_SECRET'),
+        'timeout' => (int) env('GPTMAKER_TIMEOUT', 15),
     ],
 
 ];

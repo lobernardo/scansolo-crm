@@ -6,7 +6,9 @@
 
 ## O que é este sistema
 
-CRM multi-tenant para operação comercial da ScanSOLO, integrado com agente de WhatsApp via EvolutionAPI v2. O sistema permite gestão de leads, deals e conversas WhatsApp em um único lugar.
+CRM multi-tenant para operação comercial da ScanSOLO, integrado com agente de WhatsApp. Na V0, o canal de WhatsApp/agente é **GPT Maker + Z-API**. O sistema permite gestão de leads, deals e conversas WhatsApp em um único lugar.
+
+> **Canal WhatsApp — decisão canônica:** a V0 usa GPT Maker + Z-API. EvolutionAPI v2 e a Meta API oficial ficam como opções futuras (não são prioridade da V0). O código legado do EvolutionAPI permanece no repositório, porém desativado por padrão (fail-closed).
 
 **Este sistema é independente da plataforma GPR (ScanSOLO Pipeline).** São dois produtos separados.
 
@@ -20,7 +22,8 @@ CRM multi-tenant para operação comercial da ScanSOLO, integrado com agente de 
 | Frontend | Livewire 4 + Tailwind CSS 4 |
 | Banco | PostgreSQL 18 (container `pgsql`) |
 | Cache/Filas | Redis (container `redis`) |
-| WhatsApp | EvolutionAPI v2 (container `evolution_v2`) |
+| WhatsApp (V0) | GPT Maker + Z-API |
+| WhatsApp (futuro) | EvolutionAPI v2 / Meta API oficial — legado/opcional, desativado por padrão |
 | Email dev | Mailpit — http://localhost:8025 |
 | Testes | Pest 4 |
 | Dev env | Docker (Laravel Sail via `docker compose`) |
@@ -95,19 +98,23 @@ Isolamento multi-tenant obrigatório: toda tabela com dados de negócio tem `ten
 
 ### Conversas WhatsApp
 - Aba dentro do Deal (não página separada)
-- Histórico via EvolutionAPI
-- Envio de mensagem direto pelo CRM
+- Histórico e envio via GPT Maker + Z-API na V0
 - Um número WhatsApp por tenant (MVP)
 
 ---
 
-## Integração WhatsApp (EvolutionAPI v2)
+## Integração WhatsApp (V0 — GPT Maker + Z-API)
 
-- Business Owner conecta via QR Code em Configurações
-- URL interna: `http://evolution_v2:8080`
-- URL externa (dev): `http://localhost:8080`
-- Webhook recebe mensagens em: `POST /api/webhook/whatsapp`
-- Autenticação via `AUTHENTICATION_API_KEY` no `.env`
+- Canal conversacional da V0: o CRM integra com GPT Maker (que envia via Z-API)
+- Ingresso GPT Maker → CRM: `POST /api/gptmaker/transfer`, protegido por Bearer token por tenant (`api.bearer`) + rate limit
+- Credenciais em `.env` (`GPTMAKER_*`) — NUNCA hardcoded
+- Cliente HTTP de saída para o GPT Maker/Z-API entra em fase posterior (hoje há apenas o scaffold de config em `config/services.php`)
+
+### Legado EvolutionAPI (opcional, desativado por padrão)
+
+- Mantido apenas como opção futura, junto com a Meta API oficial
+- Webhook `POST /api/webhook/whatsapp` responde `410` a menos que `EVOLUTION_ENABLED=true`
+- Quando habilitado, exige `EVOLUTION_API_WEBHOOK_SECRET` (validação fail-closed, timing-safe)
 
 ---
 

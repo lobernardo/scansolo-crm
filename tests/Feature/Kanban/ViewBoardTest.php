@@ -98,7 +98,7 @@ it('pipeline stages are rendered in correct sort order', function () {
     $stages = $component->get('stages');
     $stageNames = $stages->pluck('name')->toArray();
 
-    expect($stageNames)->toBe(['Novo Lead', 'Contatado', 'Visita Técnica', 'Proposta Enviada', 'Negociação', 'Ganho', 'Perdido']);
+    expect($stageNames)->toBe(['Novo Lead', 'Contatado', 'Qualificado', 'Proposta Enviada', 'Negociação', 'Ganho', 'Perdido']);
 });
 
 it('empty board renders all columns with no cards', function () {
@@ -108,7 +108,7 @@ it('empty board renders all columns with no cards', function () {
         ->test('pages::kanban.index')
         ->assertSee('Novo Lead')
         ->assertSee('Contatado')
-        ->assertSee('Visita Técnica')
+        ->assertSee('Qualificado')
         ->assertSee('Proposta Enviada')
         ->assertSee('Negociação')
         ->assertSee('Ganho')

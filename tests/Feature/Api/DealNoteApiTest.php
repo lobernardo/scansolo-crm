@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\DealNoteSource;
 use App\Models\ApiToken;
 use App\Models\Deal;
 use App\Models\DealNote;
@@ -48,6 +49,30 @@ it('creates a note and returns 201', function () {
 
     $note = DealNote::withoutGlobalScopes()->where('deal_id', $deal->id)->first();
     expect($note->body)->toBe('Cliente confirmou visita técnica para próxima semana.');
+    expect($note->source)->toBe(DealNoteSource::Agent);
+});
+
+it('persists a manual source note', function () {
+    $tenant = Tenant::factory()->create();
+    $owner = User::factory()->businessOwner()->for($tenant)->create();
+    $token = dealNoteToken($tenant);
+
+    $stage = PipelineStage::where('slug', 'contatado')->first();
+    $deal = Deal::factory()->create([
+        'tenant_id' => $tenant->id,
+        'user_id' => $owner->id,
+        'pipeline_stage_id' => $stage->id,
+    ]);
+
+    $this->withToken($token)
+        ->postJson("/api/deals/{$deal->id}/notes", [
+            'content' => 'Anotação registrada manualmente.',
+            'source' => 'manual',
+        ])
+        ->assertCreated();
+
+    $note = DealNote::withoutGlobalScopes()->where('deal_id', $deal->id)->first();
+    expect($note->source)->toBe(DealNoteSource::Manual);
 });
 
 it('validates required fields', function () {

@@ -15,7 +15,7 @@ it('all stage names are in Brazilian Portuguese', function () {
     expect($names)->toBe([
         'Novo Lead',
         'Contatado',
-        'Visita Técnica',
+        'Qualificado',
         'Proposta Enviada',
         'Negociação',
         'Ganho',
@@ -53,13 +53,13 @@ it('Perdido stage is terminal but not won', function () {
         ->and($perdido->is_won)->toBeFalse();
 });
 
-it('Visita Tecnica is between Contatado and Proposta Enviada', function () {
+it('Qualificado is between Contatado and Proposta Enviada', function () {
     $contatado = PipelineStage::where('sort_order', 2)->first();
-    $visitaTecnica = PipelineStage::where('sort_order', 3)->first();
+    $qualificado = PipelineStage::where('sort_order', 3)->first();
     $propostaEnviada = PipelineStage::where('sort_order', 4)->first();
 
     expect($contatado->name)->toBe('Contatado')
-        ->and($visitaTecnica->name)->toBe('Visita Técnica')
+        ->and($qualificado->name)->toBe('Qualificado')
         ->and($propostaEnviada->name)->toBe('Proposta Enviada');
 });
 
@@ -69,7 +69,7 @@ it('active (non-terminal) stages are the first 5 in order', function () {
     expect($activeStages)->toBe([
         'Novo Lead',
         'Contatado',
-        'Visita Técnica',
+        'Qualificado',
         'Proposta Enviada',
         'Negociação',
     ]);
@@ -84,7 +84,7 @@ it('seeder is idempotent - running twice preserves exactly 7 stages', function (
     expect($names)->toBe([
         'Novo Lead',
         'Contatado',
-        'Visita Técnica',
+        'Qualificado',
         'Proposta Enviada',
         'Negociação',
         'Ganho',

@@ -7,7 +7,65 @@ use App\Models\WhatsappConnection;
 use App\Models\WhatsappConnectionStatus;
 use App\Models\WhatsappMessage;
 
-beforeEach(fn () => $this->seed(\Database\Seeders\DatabaseSeeder::class));
+beforeEach(function () {
+    $this->seed(\Database\Seeders\DatabaseSeeder::class);
+
+    // Legacy Evolution webhook is disabled by default in the target architecture.
+    // These tests explicitly enable it and exercise the fail-closed secret behaviour.
+    config([
+        'services.evolution_api.enabled' => true,
+        'services.evolution_api.webhook_secret' => 'test-secret',
+    ]);
+});
+
+function postWebhook(array $payload, array $headers = ['x-webhook-secret' => 'test-secret'])
+{
+    return test()->postJson('/api/webhook/whatsapp', $payload, $headers);
+}
+
+it('returns 410 when the evolution webhook is disabled by config', function () {
+    config(['services.evolution_api.enabled' => false]);
+
+    postWebhook([
+        'event' => 'connection.update',
+        'instance' => 'tenant-1',
+        'data' => ['state' => 'open'],
+    ])->assertStatus(410)
+        ->assertJson(['error' => 'Evolution webhook disabled']);
+});
+
+it('rejects the webhook when no secret is configured (fail-closed)', function () {
+    config(['services.evolution_api.webhook_secret' => null]);
+
+    postWebhook([
+        'event' => 'connection.update',
+        'instance' => 'some-instance',
+        'data' => ['state' => 'open'],
+    ], [])->assertStatus(401)
+        ->assertJson(['error' => 'Unauthorized']);
+});
+
+it('rejects webhook with invalid secret', function () {
+    config(['services.evolution_api.webhook_secret' => 'correct-secret']);
+
+    postWebhook([
+        'event' => 'connection.update',
+        'instance' => 'tenant-1',
+        'data' => ['state' => 'open'],
+    ], [
+        'x-webhook-secret' => 'wrong-secret',
+    ])->assertStatus(401)
+        ->assertJson(['error' => 'Unauthorized']);
+});
+
+it('rejects webhook with a missing secret header', function () {
+    postWebhook([
+        'event' => 'connection.update',
+        'instance' => 'tenant-1',
+        'data' => ['state' => 'open'],
+    ], [])->assertStatus(401)
+        ->assertJson(['error' => 'Unauthorized']);
+});
 
 it('updates connection status to connected on connection.update open event', function () {
     $tenant = Tenant::factory()->create();
@@ -20,7 +78,7 @@ it('updates connection status to connected on connection.update open event', fun
         'instance_id' => 'uuid-123',
     ]);
 
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'connection.update',
         'instance' => 'tenant-1',
         'data' => [
@@ -42,7 +100,7 @@ it('updates connection status to disconnected on connection.update close event',
         'instance_name' => 'tenant-2',
     ]);
 
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'connection.update',
         'instance' => 'tenant-2',
         'data' => [
@@ -56,7 +114,7 @@ it('updates connection status to disconnected on connection.update close event',
 });
 
 it('returns ok for unknown events', function () {
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'unknown.event',
         'instance' => 'tenant-1',
         'data' => [],
@@ -65,54 +123,12 @@ it('returns ok for unknown events', function () {
 });
 
 it('returns ok when instance not found', function () {
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'connection.update',
         'instance' => 'nonexistent-instance',
         'data' => ['state' => 'open'],
     ])->assertOk()
         ->assertJson(['status' => 'ok']);
-});
-
-it('rejects webhook with invalid secret', function () {
-    config(['services.evolution_api.webhook_secret' => 'correct-secret']);
-
-    $this->postJson('/api/webhook/whatsapp', [
-        'event' => 'connection.update',
-        'instance' => 'tenant-1',
-        'data' => ['state' => 'open'],
-    ], [
-        'x-webhook-secret' => 'wrong-secret',
-    ])->assertStatus(401)
-        ->assertJson(['error' => 'Unauthorized']);
-});
-
-it('accepts webhook with valid secret', function () {
-    config(['services.evolution_api.webhook_secret' => 'correct-secret']);
-
-    $tenant = Tenant::factory()->create();
-    WhatsappConnection::factory()->create([
-        'tenant_id' => $tenant->id,
-        'instance_name' => 'tenant-1',
-    ]);
-
-    $this->postJson('/api/webhook/whatsapp', [
-        'event' => 'connection.update',
-        'instance' => 'tenant-1',
-        'data' => ['state' => 'open'],
-    ], [
-        'x-webhook-secret' => 'correct-secret',
-    ])->assertOk()
-        ->assertJson(['status' => 'ok']);
-});
-
-it('allows webhook when no secret is configured', function () {
-    config(['services.evolution_api.webhook_secret' => null]);
-
-    $this->postJson('/api/webhook/whatsapp', [
-        'event' => 'connection.update',
-        'instance' => 'some-instance',
-        'data' => ['state' => 'open'],
-    ])->assertOk();
 });
 
 // --- MESSAGES_UPSERT tests ---
@@ -123,7 +139,7 @@ it('stores incoming message when lead exists in tenant', function () {
     $lead = Lead::factory()->create([
         'tenant_id' => $tenant->id,
         'user_id' => $owner->id,
-        'phone' => '5511999999999',
+        'phone' => '+5511999999999',
     ]);
 
     $connection = WhatsappConnection::factory()->connected()->create([
@@ -131,7 +147,7 @@ it('stores incoming message when lead exists in tenant', function () {
         'instance_name' => 'tenant-1',
     ]);
 
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'messages.upsert',
         'instance' => 'tenant-1',
         'data' => [
@@ -164,7 +180,7 @@ it('stores outgoing message when lead exists in tenant', function () {
     Lead::factory()->create([
         'tenant_id' => $tenant->id,
         'user_id' => $owner->id,
-        'phone' => '5521988887777',
+        'phone' => '+5521988887777',
     ]);
 
     WhatsappConnection::factory()->connected()->create([
@@ -172,7 +188,7 @@ it('stores outgoing message when lead exists in tenant', function () {
         'instance_name' => 'tenant-2',
     ]);
 
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'messages.upsert',
         'instance' => 'tenant-2',
         'data' => [
@@ -202,7 +218,7 @@ it('ignores message when lead does not exist in tenant', function () {
         'instance_name' => 'tenant-3',
     ]);
 
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'messages.upsert',
         'instance' => 'tenant-3',
         'data' => [
@@ -229,7 +245,7 @@ it('ignores message from another tenant lead', function () {
     Lead::factory()->create([
         'tenant_id' => $tenantB->id,
         'user_id' => $ownerB->id,
-        'phone' => '5511999999999',
+        'phone' => '+5511999999999',
     ]);
 
     WhatsappConnection::factory()->connected()->create([
@@ -237,7 +253,7 @@ it('ignores message from another tenant lead', function () {
         'instance_name' => 'tenant-a',
     ]);
 
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'messages.upsert',
         'instance' => 'tenant-a',
         'data' => [
@@ -262,7 +278,7 @@ it('ignores group messages', function () {
         'instance_name' => 'tenant-4',
     ]);
 
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'messages.upsert',
         'instance' => 'tenant-4',
         'data' => [
@@ -285,7 +301,7 @@ it('ignores messages without text body', function () {
     Lead::factory()->create([
         'tenant_id' => $tenant->id,
         'user_id' => $owner->id,
-        'phone' => '5511999999999',
+        'phone' => '+5511999999999',
     ]);
 
     WhatsappConnection::factory()->connected()->create([
@@ -293,7 +309,7 @@ it('ignores messages without text body', function () {
         'instance_name' => 'tenant-5',
     ]);
 
-    $this->postJson('/api/webhook/whatsapp', [
+    postWebhook([
         'event' => 'messages.upsert',
         'instance' => 'tenant-5',
         'data' => [
@@ -318,7 +334,7 @@ it('deduplicates messages by message_id using updateOrCreate', function () {
     Lead::factory()->create([
         'tenant_id' => $tenant->id,
         'user_id' => $owner->id,
-        'phone' => '5511999999999',
+        'phone' => '+5511999999999',
     ]);
 
     WhatsappConnection::factory()->connected()->create([
@@ -340,8 +356,8 @@ it('deduplicates messages by message_id using updateOrCreate', function () {
         ],
     ];
 
-    $this->postJson('/api/webhook/whatsapp', $payload)->assertOk();
-    $this->postJson('/api/webhook/whatsapp', $payload)->assertOk();
+    postWebhook($payload)->assertOk();
+    postWebhook($payload)->assertOk();
 
     expect(WhatsappMessage::withoutGlobalScopes()->where('message_id', 'MSG-DEDUP')->count())->toBe(1);
 });

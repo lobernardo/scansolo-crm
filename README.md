@@ -1,6 +1,6 @@
 # Workshop CRM
 
-CRM multi-tenant MVP para pequenas e medias empresas, com pipeline Kanban de vendas e integracao com WhatsApp via EvolutionAPI v2.
+CRM multi-tenant MVP para pequenas e medias empresas, com pipeline Kanban de vendas e integracao com WhatsApp. Na V0, o canal de WhatsApp/agente e GPT Maker + Z-API; EvolutionAPI v2 e a Meta API oficial ficam como opcoes futuras (legado desativado por padrao).
 
 **Stack:** Laravel 12 | Livewire 4 | Tailwind CSS 4 | PostgreSQL 18 | Pest 4
 
