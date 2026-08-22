@@ -47,7 +47,13 @@ return [
         'webhook_secret' => env('EVOLUTION_API_WEBHOOK_SECRET'),
     ],
 
-    // Target conversational channel. CRM calls GPT Maker (which sends via Z-API). Scaffold only
+        // Make.com integration. The CRM fires a webhook to trigger automated scenarios.
+    // Currently: CRM_Agente_Proposta (scenario 6019491) — fired on request_proposal events.
+    'make' => [
+        'proposal_webhook_url' => env('MAKE_PROPOSAL_WEBHOOK_URL'),
+    ],
+
+// Target conversational channel. CRM calls GPT Maker (which sends via Z-API). Scaffold only
     // for now — outbound follow-up integration lands in a later phase.
     'gptmaker' => [
         'base_url' => env('GPTMAKER_BASE_URL'),
