@@ -11,6 +11,7 @@ use App\Models\Lead;
 use App\Models\PipelineStage;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 class GptmakerEventService
@@ -141,6 +142,10 @@ class GptmakerEventService
         };
 
         $this->addNote($owner, $eventType, $deal, $data);
+
+        if ($proposalRequested) {
+            $this->triggerMakeProposal($deal, $data);
+        }
     }
 
     private function advanceToStage(Deal $deal, string $slug): void
@@ -198,6 +203,45 @@ class GptmakerEventService
             'body' => implode("\n", $lines),
             'source' => DealNoteSource::Gptmaker,
         ]);
+    }
+
+    /**
+     * Fires the Make.com CRM_Agente_Proposta webhook to generate the proposal document.
+     * Runs outside the DB transaction and fails silently — a webhook timeout must never
+     * roll back the lead/deal creation that already succeeded.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function triggerMakeProposal(Deal $deal, array $data): void
+    {
+        $webhookUrl = config('services.make.proposal_webhook_url');
+
+        if (! $webhookUrl) {
+            return;
+        }
+
+        $lead = $deal->lead;
+        $technical = is_array($data['technical_details'] ?? null) ? $data['technical_details'] : [];
+
+        $payload = [
+            'name'         => $lead?->name ?? ($data['name'] ?? null),
+            'email'        => $lead?->email ?? ($data['email'] ?? null),
+            'company'      => $lead?->company ?? ($data['company'] ?? null),
+            'phone'        => $lead?->phone ?? ($data['phone'] ?? null),
+            'city'         => $lead?->city ?? ($data['city'] ?? null),
+            'state'        => $lead?->state ?? ($data['state'] ?? null),
+            'area_m2'      => $technical['area_m2'] ?? $deal->area_m2 ?? 0,
+            'description'  => $data['conversation_summary']
+                ?? $data['message']
+                ?? $data['interest']
+                ?? $deal->description
+                ?? '',
+            'profundidade' => $technical['profundidade'] ?? $technical['depth'] ?? '',
+            'deal_id'      => $deal->id,
+            'lead_id'      => $deal->lead_id,
+        ];
+
+        rescue(fn () => Http::timeout(10)->post($webhookUrl, $payload));
     }
 
     private function normalizePhone(?string $phone): ?string
